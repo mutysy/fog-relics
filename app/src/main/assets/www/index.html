@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>雾境遗迹：第一道试炼</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121b;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;padding:14px;display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 2px 8px #000}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.panel{background:#07131dcc;border:1px solid #9ed5d455;border-radius:14px;padding:10px 13px;backdrop-filter:blur(8px);box-shadow:0 8px 28px #0005}
+h1{font-size:15px;letter-spacing:2px;margin:0 0 5px;color:#d9f4f4}.sub{font-size:11px;color:#a8c6cb}.stats{font-size:12px;line-height:1.8;text-align:right}.bar{height:7px;width:130px;background:#23363d;border-radius:9px;overflow:hidden;margin-top:5px}.fill{height:100%;width:100%;background:linear-gradient(90deg,#4de0b0,#b8f5c7);transition:width .15s}
+#hint{align-self:center;margin-bottom:150px;font-size:13px;color:#d7f4ed;background:#07131dbb;padding:8px 14px;border-radius:20px}
+#controls{position:fixed;inset:auto 0 18px;display:flex;justify-content:space-between;align-items:end;padding:0 20px;pointer-events:none}
+#stick{width:126px;height:126px;border-radius:50%;background:#c9f8f21c;border:1px solid #d5ffff66;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:52px;height:52px;left:36px;top:36px;border-radius:50%;background:#c5f8ee88;border:1px solid #fff9;box-shadow:0 4px 15px #0006}
+.actions{display:grid;grid-template-columns:repeat(2,66px);gap:10px;pointer-events:auto}
+.act{width:66px;height:66px;border-radius:50%;border:1px solid #d8ffff99;background:#0d273dcc;color:white;font-weight:700;font-size:12px;box-shadow:0 5px 16px #0007;touch-action:none}
+.act.primary{background:#397c75dd}.act:active{transform:scale(.94)}
+#overlay{position:fixed;inset:0;background:linear-gradient(#07131dcc,#07131df2);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+.dialog{max-width:440px;width:100%;padding:28px 24px;border:1px solid #9bded966;border-radius:22px;background:linear-gradient(145deg,#173744ee,#0b1924f5);box-shadow:0 20px 70px #0009}
+.dialog h2{margin:0 0 10px;font-size:27px;letter-spacing:2px}.dialog p{color:#c1d9dc;line-height:1.7;font-size:14px}.start{border:0;border-radius:24px;padding:13px 30px;background:linear-gradient(90deg,#58cdb0,#b1e6ba);color:#08202a;font-size:15px;font-weight:800;margin-top:12px}
+.small{font-size:11px!important;color:#91b4ba!important}
+@media(min-width:800px){#controls{max-width:900px;margin:auto;left:0;right:0}.top{max-width:900px;margin:0 auto;width:100%}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><h1>雾境遗迹</h1><div class="sub">第一道试炼 · 收集 3 枚灵晶，抵达遗迹门</div></div>
+  <div class="panel stats"><div>生命 <span id="hpText">100</span>%</div><div class="bar"><div class="fill" id="hp"></div></div><div>灵晶 <span id="crystals">0</span> / 3</div></div>
+ </div>
+ <div id="hint">左侧摇杆移动 · 右侧按钮跳跃 / 攻击</div>
+</div>
+<div id="controls">
+ <div id="stick"><div id="nub"></div></div>
+ <div class="actions"><button class="act" id="jump">跳跃</button><button class="act primary" id="attack">攻击</button></div>
+</div>
+<div id="overlay"><div class="dialog"><h2>雾境遗迹</h2><p>你是一名误入古代遗迹的探险者。<br>穿过被薄雾笼罩的石庭，收集三枚灵晶，<br>击退守卫，开启遗迹大门。</p><p>移动：左侧摇杆（电脑可用 WASD）<br>跳跃：跳跃按钮 / 空格　攻击：攻击按钮 / J</p><button class="start" id="start">开始试炼</button><p class="small">原型试玩版 · 建议横屏体验</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=> {
+const root=document.getElementById('game');
+if(!window.THREE){document.querySelector('.dialog p').innerHTML='需要网络连接以加载 3D 引擎。请联网后刷新页面。';return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7b5);scene.fog=new THREE.Fog(0x9bb7b5,18,58);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc9f0ed,0x35413b,2.0));
+const sun=new THREE.DirectionalLight(0xffe6c1,3.0);sun.position.set(-8,15,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-22;sun.shadow.camera.right=22;sun.shadow.camera.top=22;sun.shadow.camera.bottom=-22;scene.add(sun);
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const stone=mat(0x687d7a),dark=mat(0x344c4c),moss=mat(0x466d5b),gold=mat(0xe5bb68,.35,.55),glow=new THREE.MeshStandardMaterial({color:0x68ffe0,emissive:0x16bda2,emissiveIntensity:2,roughness:.25});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mat(0x526c63));floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(80,40,0x829c8c,0x71877b);grid.position.y=-.1;grid.material.transparent=true;grid.material.opacity=.16;scene.add(grid);
+function box(x,y,z,sx,sy,sz,material){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function pillar(x,z,h=3){box(x,h/2,z,1.1,h,1.1,stone);box(x,h+.12,z,1.45,.25,1.45,dark);box(x,h+.28,z,1.15,.12,1.15,moss)}
+// Ruined courtyard perimeter and broken columns
+for(let x=-13;x<=13;x+=4){if(Math.abs(x)>1){box(x,.7,-13,3.7,1.4,.8,stone);box(x,.7,13,3.7,1.4,.8,stone)}}
+for(let z=-9;z<=9;z+=4){box(-14,.7,z,.8,1.4,3.7,stone);box(14,.7,z,.8,1.4,3.7,stone)}
+pillar(-8,-7,3.8);pillar(8,-7,2.7);pillar(-9,6,2.4);pillar(9,7,3.5);pillar(-3,9,2.2);pillar(4,9,3.1);
+for(let i=0;i<18;i++){let x=(Math.sin(i*12.3)*11),z=(Math.cos(i*8.7)*10);let b=box(x,.15,z,.7+Math.random(),.3,.7+Math.random(),i%2?moss:dark);b.rotation.y=Math.random()*2;}
+ // Ancient gate
+box(0,2.5,-12.5,6,.6,.8,gold);box(-2.6,1,-12.5,.55,2,.8,gold);box(2.6,1,-12.5,.55,2,.8,gold);
+const gate=box(0,1.35,-12.45,4.3,2.7,.35,glow);gate.material=glow.clone();gate.material.transparent=true;gate.material.opacity=.28;
+const arch=box(0,3.15,-12.5,5.6,.25,.9,gold);
+// Player
+const player=new THREE.Group();scene.add(player);
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.85,5,10),mat(0x315e70,.5));body.position.y=1.05;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.31,16,12),mat(0xd9b28a));head.position.y=1.82;head.castShadow=true;player.add(head);
+const hood=new THREE.Mesh(new THREE.SphereGeometry(.34,16,10,0,Math.PI*2,0,Math.PI/2),mat(0x183a47));hood.position.y=1.94;hood.castShadow=true;player.add(hood);
+const scarf=new THREE.Mesh(new THREE.BoxGeometry(.8,.16,.18),mat(0xc46f4b));scarf.position.set(0,1.35,-.12);player.add(scarf);
+player.position.set(0,0,7);
+const sword=new THREE.Mesh(new THREE.BoxGeometry(.12,.95,.16),gold);sword.position.set(.58,1.05,-.12);sword.rotation.z=-.35;player.add(sword);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial({color:0x071014,transparent:true,opacity:.35}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.015;player.add(shadow);
+// Crystals
+const crystals=[];for(const [x,z] of [[-7,1],[6,3],[1,-6]]){let g=new THREE.Group();let gem=new THREE.Mesh(new THREE.OctahedronGeometry(.55,0),glow);gem.position.y=.85;gem.castShadow=true;g.add(gem);let ring=new THREE.Mesh(new THREE.TorusGeometry(.72,.035,8,32),gold);ring.rotation.x=Math.PI/2;ring.position.y=.45;g.add(ring);g.position.set(x,0,z);scene.add(g);crystals.push({g,got:false});}
+// Enemy sentry
+const enemies=[];function enemy(x,z){let g=new THREE.Group();let torso=new THREE.Mesh(new THREE.BoxGeometry(.9,1.2,.65),dark);torso.position.y=.85;torso.castShadow=true;g.add(torso);let skull=new THREE.Mesh(new THREE.SphereGeometry(.42,14,12),stone);skull.position.y=1.65;g.add(skull);let eye=new THREE.Mesh(new THREE.BoxGeometry(.48,.09,.08),glow);eye.position.set(0,1.68,-.39);g.add(eye);let axe=new THREE.Mesh(new THREE.BoxGeometry(.16,.9,.16),gold);axe.position.set(.62,.85,0);g.add(axe);g.position.set(x,0,z);scene.add(g);enemies.push({g,hp:2,phase:Math.random()*6,hit:0});}
+enemy(-5,-3);enemy(5,-3);
+let hp=100,count=0,ended=false,won=false,velY=0,onGround=true,attackTime=0,invuln=0;
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')jump();if(e.key.toLowerCase()==='j')attack()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let joy={x:0,y:0,active:false};const stick=document.getElementById('stick'),nub=document.getElementById('nub');
+function joyMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=43;if(len>max){dx*=max/len;dy*=max/len;}joy.x=dx/max;joy.y=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+stick.addEventListener('pointerdown',e=>{joy.active=true;stick.setPointerCapture(e.pointerId);joyMove(e)});stick.addEventListener('pointermove',e=>{if(joy.active)joyMove(e)});function joyEnd(){joy.active=false;joy.x=joy.y=0;nub.style.transform=''}stick.addEventListener('pointerup',joyEnd);stick.addEventListener('pointercancel',joyEnd);
+function jump(){if(onGround&&!ended){velY=8.5;onGround=false}}
+function attack(){if(ended)return;attackTime=.28;player.rotation.y=player.rotation.y;for(const en of enemies){if(en.hp<=0)continue;let dx=en.g.position.x-player.position.x,dz=en.g.position.z-player.position.z,dist=Math.hypot(dx,dz);if(dist<2.35){let ang=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(ang-player.rotation.y),Math.cos(ang-player.rotation.y));if(Math.abs(diff)<1.25){en.hp--;en.hit=.22;if(en.hp<=0){scene.remove(en.g);en.g.position.y=-20}}}}}
+document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});document.getElementById('attack').addEventListener('pointerdown',e=>{e.preventDefault();attack()});
+const hpEl=document.getElementById('hp'),hpText=document.getElementById('hpText'),crEl=document.getElementById('crystals'),hint=document.getElementById('hint');
+function finish(v){ended=true;won=v;let d=document.querySelector('.dialog');document.querySelector('#overlay').style.display='flex';d.innerHTML=v?'<h2>试炼完成！</h2><p>遗迹大门在灵晶的光芒中开启。<br>你完成了第一道试炼。</p><button class="start" onclick="location.reload()">再玩一次</button>':'<h2>倒下了</h2><p>遗迹守卫仍在巡逻。再试一次，注意躲避攻击。</p><button class="start" onclick="location.reload()">重新挑战</button>';}
+document.getElementById('start').onclick=()=>{document.getElementById('overlay').style.display='none';};
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);let dt=Math.min((now-last)/1000,.04);last=now;if(!ended){
+ let ix=joy.x+(keys.d?1:0)-(keys.a?1:0),iz=joy.y+(keys.s?1:0)-(keys.w?1:0);let l=Math.hypot(ix,iz);if(l>1){ix/=l;iz/=l}
+ const speed=5.1;player.position.x+=ix*speed*dt;player.position.z+=iz*speed*dt;player.position.x=THREE.MathUtils.clamp(player.position.x,-12.3,12.3);player.position.z=THREE.MathUtils.clamp(player.position.z,-11.5,11.5);
+ if(l>.08){player.rotation.y=Math.atan2(ix,iz);body.rotation.z=Math.sin(now*.012)*.045;}
+ velY-=20*dt;player.position.y+=velY*dt;if(player.position.y<=0){player.position.y=0;velY=0;onGround=true}
+ if(attackTime>0){attackTime-=dt;sword.rotation.x=Math.sin((attackTime/.28)*Math.PI)*-1.6;}
+ else sword.rotation.x=0;
+ crystals.forEach(c=>{if(!c.got){c.g.rotation.y+=dt*1.3;c.g.position.y=Math.sin(now*.002+c.g.position.x)*.12;if(player.position.distanceTo(c.g.position)<1.35){c.got=true;scene.remove(c.g);count++;crEl.textContent=count;hint.textContent='灵晶共鸣！继续寻找遗迹门。'}}});
+ enemies.forEach(en=>{if(en.hp<=0)return;en.phase+=dt;let dx=player.position.x-en.g.position.x,dz=player.position.z-en.g.position.z,dist=Math.hypot(dx,dz);if(dist<7&&dist>1.3){en.g.position.x+=dx/dist*1.35*dt;en.g.position.z+=dz/dist*1.35*dt;en.g.rotation.y=Math.atan2(dx,dz)}if(dist<1.45&&invuln<=0){hp=Math.max(0,hp-14);invuln=.8;hpEl.style.width=hp+'%';hpText.textContent=hp; if(hp<=0)finish(false)}if(en.hit>0){en.hit-=dt;en.g.position.y=.12}else en.g.position.y=0;});
+ if(invuln>0)invuln-=dt;
+ if(player.position.z<-10.8&&Math.abs(player.position.x)<3.2){if(count>=3)finish(true);else hint.textContent='大门封印未解：还需要 '+(3-count)+' 枚灵晶';}
+ camera.position.lerp(new THREE.Vector3(player.position.x,player.position.y+6.8,player.position.z+10.5),.08);camera.lookAt(player.position.x,player.position.y+1,player.position.z-1.3);
+}
+renderer.render(scene,camera);}
+requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script>
+</body></html>
